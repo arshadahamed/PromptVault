@@ -10,6 +10,10 @@
     "sync": "node scripts/scrape-meigen.mjs --sort=all",
     "sync:dry": "node scripts/scrape-meigen.mjs --sort=all --dry-run",
     "sync:full": "node scripts/scrape-meigen.mjs --sort=newest --full",
+    "sync:motionsites": "node scripts/scrape-motionsites.mjs",
+    "sync:motionsites:dry": "node scripts/scrape-motionsites.mjs --dry-run",
+    "sync:vibe": "node scripts/scrape-vibe-sites.mjs",
+    "sync:vibe:dry": "node scripts/scrape-vibe-sites.mjs --dry-run",
     "sync:test": "node --test scripts/scrape-meigen.test.mjs"
   },
   "dependencies": {

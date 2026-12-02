@@ -8,7 +8,7 @@ import {
   ArrowUpDown, CheckCircle2, Code2, Images,
 } from 'lucide-react';
 import type { AdminPromptSort, AdminPromptStatus, DbCategory, DbPrompt } from '@/lib/db';
-import { ALL_MODELS } from '@/lib/vibe-coding';
+import { ALL_MODELS, isVideoUrl } from '@/lib/vibe-coding';
 import {
   AdminBadge, AdminButton, AdminCard, AdminEmptyState, AdminErrorState, AdminPageHeader,
 } from '@/components/admin/ui/Primitives';
@@ -568,8 +568,12 @@ function PromptsManagerContent() {
                             }}
                           >
                             {thumb && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={thumb} alt="" className="w-full h-full object-cover" loading="lazy" />
+                              isVideoUrl(thumb) ? (
+                                <video src={thumb} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                              ) : (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={thumb} alt="" className="w-full h-full object-cover" loading="lazy" />
+                              )
                             )}
                           </button>
                           <div className="min-w-0">
@@ -786,8 +790,12 @@ function PromptsManagerContent() {
                       }}
                     >
                       {thumb && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={thumb} alt="" className="w-full h-full object-cover" loading="lazy" />
+                        isVideoUrl(thumb) ? (
+                          <video src={thumb} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={thumb} alt="" className="w-full h-full object-cover" loading="lazy" />
+                        )
                       )}
                     </button>
 

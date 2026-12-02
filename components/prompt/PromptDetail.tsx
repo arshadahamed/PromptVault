@@ -25,6 +25,8 @@ import {
   WrapText,
   Maximize2,
   Minimize2,
+  Play,
+  Film,
 } from 'lucide-react';
 import { type Prompt } from '@/lib/types';
 import { useApp } from '@/context/AppContext';
@@ -33,6 +35,7 @@ import { isSafeHref } from '@/lib/security';
 import {
   CODE_LANGUAGES,
   getCodeFileExtension,
+  isVideoUrl,
   normalizeCodeLanguage,
 } from '@/lib/vibe-coding';
 import { RelatedGrid } from './RelatedGrid';
@@ -44,11 +47,13 @@ type StageMode = 'photos' | 'code' | 'preview';
 
 function isNonEnglishText(text: string): boolean {
   if (!text) return false;
-  const cleaned = text.replace(/[\u2010-\u2027\u2030-\u205E\u20A0-\u20CF\u2100-\u214F]/g, '');
+  // Strip general punctuation, arrows, math operators, box-drawing, and dingbats
+  const cleaned = text.replace(/[\u2000-\u27FF\uFE00-\uFE0F]/g, '');
   const nonEnglishPattern =
     /[\u3000-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff\u0e00-\u0e7f\u0900-\u097f\u0370-\u03ff\u0590-\u05ff\u1100-\u11ff\u3130-\u318f]/;
-  const nonAsciiCount = (cleaned.match(/[^\x00-\x7F]/g) || []).length;
-  return nonEnglishPattern.test(cleaned) || nonAsciiCount > 3;
+  if (nonEnglishPattern.test(cleaned)) return true;
+  const nonAsciiLetters = (cleaned.match(/[^\x00-\x7F]/g) || []).length;
+  return nonAsciiLetters > Math.max(8, Math.floor(cleaned.length * 0.08));
 }
 
 export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Prompt[] }) {
@@ -60,7 +65,6 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
   const [shared, setShared] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
-  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const isVibeCoding =
     prompt.tab === 'Vibe Coding' ||
     prompt.category === 'Vibe Coding' ||
@@ -84,6 +88,18 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
     }
     return out;
   }, [prompt.localImg, prompt.galleryImages, failedUrls]);
+
+  const [activePhotoIdx, setActivePhotoIdx] = useState<number>(() => {
+    const candidates = [prompt.localImg, ...(prompt.galleryImages ?? [])].filter(
+      (raw): raw is string => Boolean(raw && isSafeHref(raw))
+    );
+    const unique = Array.from(new Set(candidates));
+    const vidIdx = unique.findIndex((u) => isVideoUrl(u));
+    return vidIdx >= 0 ? vidIdx : 0;
+  });
+
+  const hasVideoInGallery = useMemo(() => photos.some((u) => isVideoUrl(u)), [photos]);
+  const firstPosterUrl = useMemo(() => photos.find((u) => !isVideoUrl(u)), [photos]);
 
   const codeSnippet = prompt.codeSnippet?.trim() ? prompt.codeSnippet : '';
   const hasCode = codeSnippet.length > 0;
@@ -243,7 +259,19 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
       const res = await fetch(safeImgUrl, { mode: 'cors' });
       if (!res.ok) throw new Error('Fetch failed');
       const blob = await res.blob();
-      const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg';
+      const ext = blob.type.includes('mp4') || safeImgUrl.toLowerCase().includes('.mp4')
+        ? 'mp4'
+        : blob.type.includes('webm') || safeImgUrl.toLowerCase().includes('.webm')
+        ? 'webm'
+        : blob.type.includes('gif')
+        ? 'gif'
+        : blob.type.includes('png')
+        ? 'png'
+        : blob.type.includes('avif') || safeImgUrl.toLowerCase().includes('.avif')
+        ? 'avif'
+        : blob.type.includes('webp')
+        ? 'webp'
+        : 'jpg';
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objectUrl;
@@ -435,8 +463,12 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
                           }
                     }
                   >
-                    <ImageIcon size={13} />
-                    {photos.length > 1 ? `Photos (${photos.length})` : 'Preview'}
+                    {hasVideoInGallery ? <Film size={13} /> : <ImageIcon size={13} />}
+                    {photos.length > 1
+                      ? `${hasVideoInGallery ? 'Media' : 'Photos'} (${photos.length})`
+                      : hasVideoInGallery
+                      ? 'Video Preview'
+                      : 'Preview'}
                   </button>
                 )}
 
@@ -688,22 +720,43 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
                 }
               >
                 {safeImgUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={safeImgUrl}
-                    alt={
-                      prompt.title ||
-                      prompt.promptText.slice(0, 80) ||
-                      `${prompt.model} prompt artwork`
-                    }
-                    className={cn(
-                      'w-full h-full',
-                      photoFit === 'contain' ? 'object-contain p-2' : 'object-cover'
-                    )}
-                    onError={() =>
-                      setFailedUrls((prev) => ({ ...prev, [safeImgUrl]: true }))
-                    }
-                  />
+                  isVideoUrl(safeImgUrl) ? (
+                    <video
+                      key={safeImgUrl}
+                      src={safeImgUrl}
+                      poster={firstPosterUrl}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      controls
+                      preload="metadata"
+                      className={cn(
+                        'w-full h-full',
+                        photoFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                      )}
+                      onError={() =>
+                        setFailedUrls((prev) => ({ ...prev, [safeImgUrl]: true }))
+                      }
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={safeImgUrl}
+                      alt={
+                        prompt.title ||
+                        prompt.promptText.slice(0, 80) ||
+                        `${prompt.model} prompt artwork`
+                      }
+                      className={cn(
+                        'w-full h-full',
+                        photoFit === 'contain' ? 'object-contain p-2' : 'object-cover'
+                      )}
+                      onError={() =>
+                        setFailedUrls((prev) => ({ ...prev, [safeImgUrl]: true }))
+                      }
+                    />
+                  )
                 ) : (
                   <div
                     className="w-full h-full flex flex-col items-center justify-center gap-2 text-center p-6"
@@ -747,30 +800,49 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
                 )}
               </div>
 
-              {/* Multi-photo thumbnail strip */}
+              {/* Multi-photo / video thumbnail strip */}
               {photos.length > 1 && (
                 <div className="mt-3 flex items-center gap-2 overflow-x-auto max-w-4xl py-1 px-1">
-                  {photos.map((url, idx) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setActivePhotoIdx(idx)}
-                      className={cn(
-                        'relative w-16 h-11 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer',
-                        idx === clampedPhotoIdx
-                          ? 'border-cyan-400 ring-2 ring-cyan-400/30 opacity-100'
-                          : 'opacity-60 hover:opacity-95'
-                      )}
-                      style={{
-                        backgroundColor: 'var(--bg-card)',
-                        borderColor: idx === clampedPhotoIdx ? '#22d3ee' : 'var(--border-default)',
-                      }}
-                      aria-label={`View photo ${idx + 1}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" className="w-full h-full object-cover" />
-                    </button>
-                  ))}
+                  {photos.map((url, idx) => {
+                    const isVid = isVideoUrl(url);
+                    return (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() => setActivePhotoIdx(idx)}
+                        className={cn(
+                          'relative w-16 h-11 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer',
+                          idx === clampedPhotoIdx
+                            ? 'border-cyan-400 ring-2 ring-cyan-400/30 opacity-100'
+                            : 'opacity-60 hover:opacity-95'
+                        )}
+                        style={{
+                          backgroundColor: 'var(--bg-card)',
+                          borderColor: idx === clampedPhotoIdx ? '#22d3ee' : 'var(--border-default)',
+                        }}
+                        aria-label={isVid ? `View video ${idx + 1}` : `View photo ${idx + 1}`}
+                      >
+                        {isVid ? (
+                          <>
+                            <video
+                              src={url}
+                              poster={firstPosterUrl}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
+                              <Play size={12} fill="currentColor" />
+                            </span>
+                          </>
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -929,7 +1001,10 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
                 }}
               >
                 <p
-                  className="text-[12.5px] leading-relaxed font-mono break-words whitespace-pre-wrap"
+                  className={cn(
+                    'text-[12.5px] leading-relaxed font-mono break-words whitespace-pre-wrap',
+                    expanded && currentPromptText.length > 1500 && 'max-h-[55vh] overflow-y-auto pr-1'
+                  )}
                   style={{ color: 'var(--fg-primary)' }}
                 >
                   {displayText}
@@ -1025,8 +1100,8 @@ export function PromptDetail({ prompt, related }: { prompt: Prompt; related: Pro
                     border: '1px solid var(--border-default)',
                   }}
                 >
-                  <ImageIcon size={11} />
-                  {photos.length} photos
+                  {hasVideoInGallery ? <Film size={11} /> : <ImageIcon size={11} />}
+                  {photos.length} {hasVideoInGallery ? 'media' : 'photos'}
                 </span>
               )}
               {safePreviewUrl && (

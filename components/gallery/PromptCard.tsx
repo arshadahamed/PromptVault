@@ -1,11 +1,12 @@
 'use client';
 import { useState, memo } from 'react';
 import Link from 'next/link';
-import { Heart, Copy, Check, Code2, Images } from 'lucide-react';
+import { Heart, Copy, Check, Code2, Images, Play } from 'lucide-react';
 import { type Prompt } from '@/lib/types';
 import { useApp } from '@/context/AppContext';
 import { LazyImage } from './LazyImage';
 import { aspectRatioPaddingBottom } from '@/lib/prompts';
+import { isVideoUrl } from '@/lib/vibe-coding';
 
 const MODEL_STYLES: Record<string, { dot: string; color: string; border: string }> = {
   'ChatGPT':        { dot: '#34d399', color: '#a7f3d0', border: 'rgba(52,211,153,0.38)' },
@@ -63,8 +64,17 @@ export const PromptCard = memo(function PromptCard({
 }) {
   const { favorites, toggleFavorite } = useApp();
   const [copied, setCopied] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const liked = favorites.includes(prompt.id);
   const paddingBottom = aspectRatioPaddingBottom(prompt.aspectRatio);
+  const primaryIsVideo = isVideoUrl(prompt.localImg);
+  const extraVideoSrc = !primaryIsVideo
+    ? prompt.galleryImages?.find((u) => isVideoUrl(u))
+    : undefined;
+  const hasVideo = primaryIsVideo || Boolean(extraVideoSrc);
+  const extraImageCount = prompt.galleryImages
+    ? prompt.galleryImages.filter((u) => !isVideoUrl(u)).length
+    : 0;
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -92,13 +102,19 @@ export const PromptCard = memo(function PromptCard({
       <Link
         href={`/prompt/${prompt.id}`}
         prefetch={false}
+        onMouseEnter={hasVideo ? () => setHovered(true) : undefined}
+        onMouseLeave={hasVideo ? () => setHovered(false) : undefined}
+        onFocus={hasVideo ? () => setHovered(true) : undefined}
+        onBlur={hasVideo ? () => setHovered(false) : undefined}
         className="group block relative rounded-2xl overflow-hidden cursor-pointer card-surface"
       >
         <div className="relative w-full overflow-hidden" style={{ paddingBottom }}>
           {prompt.localImg ? (
             <LazyImage
               src={prompt.localImg}
-              alt={prompt.promptText.slice(0, 80) || `${prompt.model} prompt`}
+              videoSrc={extraVideoSrc}
+              playVideo={hasVideo && hovered}
+              alt={prompt.title || prompt.promptText.slice(0, 80) || `${prompt.model} prompt`}
               className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03]"
               gradientFrom={prompt.gradientFrom}
               gradientTo={prompt.gradientTo}
@@ -131,7 +147,20 @@ export const PromptCard = memo(function PromptCard({
                   <span>{prompt.codeLanguage || 'Code'}</span>
                 </span>
               )}
-              {prompt.galleryImages && prompt.galleryImages.length > 0 && (
+              {hasVideo && (
+                <span
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                  style={{
+                    background: 'rgba(9, 9, 11, 0.86)',
+                    color: '#e0e7ff',
+                    border: '1px solid rgba(129, 140, 248, 0.45)',
+                  }}
+                >
+                  <Play size={8.5} fill="currentColor" />
+                  <span>Motion</span>
+                </span>
+              )}
+              {extraImageCount > 0 && (
                 <span
                   className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
                   style={{
@@ -141,7 +170,7 @@ export const PromptCard = memo(function PromptCard({
                   }}
                 >
                   <Images size={9} />
-                  <span>{prompt.galleryImages.length + (prompt.localImg ? 1 : 0)}</span>
+                  <span>{extraImageCount + (prompt.localImg && !primaryIsVideo ? 1 : 0)}</span>
                 </span>
               )}
             </div>

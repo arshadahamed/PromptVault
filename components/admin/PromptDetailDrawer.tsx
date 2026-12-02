@@ -3,10 +3,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   Copy, Check, ExternalLink, Pencil, Trash2, Star, Eye, EyeOff,
-  Heart, Calendar, User, Layers, Maximize2, Code2, Globe, Images,
+  Heart, Calendar, User, Layers, Maximize2, Code2, Globe, Images, Play,
 } from 'lucide-react';
 import type { DbPrompt } from '@/lib/db';
 import { isSafeHref } from '@/lib/security';
+import { isVideoUrl } from '@/lib/vibe-coding';
 import { Drawer } from './ui/Dialog';
 import { AdminBadge, AdminButton } from './ui/Primitives';
 import { useToast } from './ui/ToastProvider';
@@ -142,12 +143,26 @@ export function PromptDetailDrawer({
             }}
           >
             {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewUrl}
-                alt={prompt.title || 'Prompt preview'}
-                className="w-full max-h-72 object-contain"
-              />
+              isVideoUrl(previewUrl) ? (
+                <video
+                  key={previewUrl}
+                  src={previewUrl}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="metadata"
+                  className="w-full max-h-72 object-contain"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewUrl}
+                  alt={prompt.title || 'Prompt preview'}
+                  className="w-full max-h-72 object-contain"
+                />
+              )
             ) : (
               <div className="py-12 text-center text-[12px]" style={{ color: 'var(--adm-text-muted)' }}>
                 No image attached (gradient fallback shown)
@@ -165,22 +180,32 @@ export function PromptDetailDrawer({
             <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1">
               {photos.map((url, idx) => {
                 const active = url === previewUrl;
+                const isVid = isVideoUrl(url);
                 return (
                   <button
                     key={url}
                     type="button"
                     onClick={() => setSelectedPhoto(url)}
-                    className="w-14 h-10 rounded-lg overflow-hidden shrink-0 cursor-pointer transition-opacity"
+                    className="relative w-14 h-10 rounded-lg overflow-hidden shrink-0 cursor-pointer transition-opacity"
                     style={{
                       border: active
                         ? '2px solid var(--adm-accent)'
                         : '1px solid var(--adm-border)',
                       opacity: active ? 1 : 0.65,
                     }}
-                    aria-label={`Preview photo ${idx + 1}`}
+                    aria-label={isVid ? `Preview video ${idx + 1}` : `Preview photo ${idx + 1}`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    {isVid ? (
+                      <>
+                        <video src={url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
+                          <Play size={11} fill="currentColor" />
+                        </span>
+                      </>
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={url} alt="" className="w-full h-full object-cover" />
+                    )}
                   </button>
                 );
               })}

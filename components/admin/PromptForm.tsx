@@ -15,6 +15,7 @@ import {
   STACK_TAG_PRESETS,
   VIBE_CODING_MODELS,
   detectLanguageFromFilename,
+  isVideoUrl,
 } from '@/lib/vibe-coding';
 import {
   AdminBadge, AdminButton, AdminCard, AdminFormField, AdminInput,
@@ -663,18 +664,31 @@ export function PromptForm({ initial, mode }: Props) {
               }}
             >
               {preview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={preview}
-                  alt="Prompt visual preview"
-                  className="w-full h-full object-cover"
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    const best = closestAspectRatio(img.naturalWidth, img.naturalHeight);
-                    if (best !== form.aspectRatio) setSuggestedAspect(best);
-                    else setSuggestedAspect(null);
-                  }}
-                />
+                isVideoUrl(preview) ? (
+                  <video
+                    src={preview}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    preload="metadata"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preview}
+                    alt="Prompt visual preview"
+                    className="w-full h-full object-cover"
+                    onLoad={(e) => {
+                      const img = e.currentTarget;
+                      const best = closestAspectRatio(img.naturalWidth, img.naturalHeight);
+                      if (best !== form.aspectRatio) setSuggestedAspect(best);
+                      else setSuggestedAspect(null);
+                    }}
+                  />
+                )
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center">
                   <ImageIcon size={28} style={{ color: 'rgba(15,23,42,0.45)' }} />
@@ -793,7 +807,7 @@ export function PromptForm({ initial, mode }: Props) {
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon"
+                  accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,video/mp4,video/webm"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -900,7 +914,7 @@ export function PromptForm({ initial, mode }: Props) {
               ref={galleryFileRef}
               type="file"
               multiple
-              accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon"
+              accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,video/mp4,video/webm"
               className="hidden"
               onChange={(e) => {
                 if (e.target.files?.length) void uploadGalleryFiles(e.target.files);
@@ -991,8 +1005,19 @@ export function PromptForm({ initial, mode }: Props) {
                     }}
                   >
                     <div className="relative aspect-video bg-black/20">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                      {isVideoUrl(url) ? (
+                        <video
+                          src={url}
+                          muted
+                          loop
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                      )}
                       <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/65 text-white text-[10px] font-mono">
                         #{idx + 1}
                       </span>
