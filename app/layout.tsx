@@ -144,7 +144,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
         />
       </head>
-      <body className="antialiased selection:bg-violet-500/30">
+      <body
+        suppressHydrationWarning
+        className="is-intro-active antialiased selection:bg-violet-500/30"
+      >
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var p=location.pathname||'';var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm||p.indexOf('/admin')===0||p.indexOf('/login')===0){document.body.classList.remove('is-intro-active');}}catch(e){}})();`,
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}

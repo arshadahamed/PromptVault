@@ -458,3 +458,377 @@ img {
   background-size: 1200px 100%;
   animation: shimmer 1.5s ease-in-out infinite;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   FULL-SCREEN BRAND LOGO CONSTRUCTION INTRO & FLIP DOCKING
+   ══════════════════════════════════════════════════════════════════════════ */
+
+body.is-intro-active,
+body.is-intro-docking {
+  overflow: hidden !important;
+  touch-action: none;
+}
+
+/* Keep navbar & #nav-brand-svg measurable (opacity: 0, NEVER display: none or translateY) */
+body.is-intro-active #site-navbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.is-intro-active #nav-brand-svg,
+body.is-intro-docking #nav-brand-svg {
+  opacity: 0;
+}
+
+body.is-intro-docking #site-navbar {
+  opacity: 1;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle one-shot shimmer sheen across navbar upon dock handoff */
+#site-navbar {
+  overflow: hidden;
+  background-color: var(--bg-topbar);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-default);
+}
+
+@media (min-width: 768px) {
+  #site-navbar {
+    background-color: var(--bg-sidebar);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: none;
+    border-right: 1px solid var(--border-default);
+  }
+}
+
+#site-navbar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(167, 139, 250, 0.16) 44%,
+    rgba(56, 189, 248, 0.24) 50%,
+    rgba(167, 139, 250, 0.14) 56%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+}
+
+#site-navbar.is-nav-sheen::after {
+  animation: pv-nav-sheen 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pv-nav-sheen {
+  0%   { opacity: 0; transform: translateX(-130%); }
+  18%  { opacity: 1; }
+  82%  { opacity: 0.9; }
+  100% { opacity: 0; transform: translateX(130%); }
+}
+
+/* Intro overlay container — stays opacity:1 during flight; sibling layers fade individually */
+.brand-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-intro.is-docking {
+  pointer-events: none;
+}
+
+.intro-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 54% at 50% 46%, rgba(79, 70, 229, 0.28) 0%, rgba(15, 11, 38, 0.96) 58%, #060510 100%),
+    #060510;
+  opacity: 1;
+  transition: opacity 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.brand-intro.is-docking .intro-backdrop {
+  opacity: 0;
+}
+
+.intro-ambient {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.48s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.brand-intro.is-docking .intro-ambient {
+  opacity: 0;
+}
+
+.intro-glow {
+  position: absolute;
+  width: min(82vw, 540px);
+  height: min(82vw, 540px);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(124, 58, 237, 0.30) 0%,
+    rgba(37, 99, 235, 0.16) 38%,
+    rgba(6, 182, 212, 0.06) 58%,
+    transparent 72%
+  );
+  filter: blur(24px);
+  animation: pv-intro-glow 2.4s ease-in-out infinite;
+}
+
+.intro-ring {
+  position: absolute;
+  width: min(76vw, 430px);
+  height: min(76vw, 430px);
+  border-radius: 9999px;
+  border: 1px dashed rgba(167, 139, 250, 0.24);
+  box-shadow: inset 0 0 60px rgba(79, 70, 229, 0.08);
+  animation: pv-ring-enter 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards, pv-ring-orbit 26s linear infinite;
+}
+
+.intro-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.intro-logo-svg {
+  width: min(80vw, 430px);
+  height: auto;
+  display: block;
+  overflow: visible;
+  transform-origin: center center;
+  will-change: transform;
+  filter: drop-shadow(0 12px 34px rgba(124, 58, 237, 0.28));
+}
+
+/* Smoothly adapt "Prompt" fill on light theme during docking flight */
+.pv-word-primary-intro {
+  transition: fill 0.65s ease;
+}
+
+html[data-theme="light"] .brand-intro.is-docking .pv-word-primary-intro {
+  fill: #0f172a;
+}
+
+/* Stage 1: Draw main structural globe & vault bezel strokes via pathLength="100" */
+#intro-logo-svg .pv-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: pv-draw-stroke 0.68s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+#intro-logo-svg .pv-stroke-outer      { animation-delay: 0.06s; animation-duration: 0.74s; }
+#intro-logo-svg .pv-stroke-axis       { animation-delay: 0.20s; animation-duration: 0.52s; }
+#intro-logo-svg .pv-stroke-meridian-l { animation-delay: 0.26s; animation-duration: 0.54s; }
+#intro-logo-svg .pv-stroke-meridian-r { animation-delay: 0.32s; animation-duration: 0.42s; }
+#intro-logo-svg .pv-stroke-lat-1      { animation-delay: 0.34s; animation-duration: 0.46s; }
+#intro-logo-svg .pv-stroke-lat-2      { animation-delay: 0.40s; animation-duration: 0.44s; }
+#intro-logo-svg .pv-stroke-lat-3      { animation-delay: 0.46s; animation-duration: 0.42s; }
+#intro-logo-svg .pv-stroke-bezel      { animation-delay: 0.52s; animation-duration: 0.40s; }
+
+/* Stage 2: Pop/ignite vault door, hinge, keyhole & AI sparkle with fill-box spring */
+#intro-logo-svg .pv-pop {
+  transform-box: fill-box;
+  transform-origin: center center;
+  opacity: 0;
+  transform: scale(0.45);
+}
+
+#intro-logo-svg .pv-pop-door {
+  animation: pv-pop-door 0.52s cubic-bezier(0.34, 1.48, 0.64, 1) 0.64s forwards;
+}
+
+#intro-logo-svg .pv-pop-hinge {
+  animation: pv-pop-spring 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) 0.78s forwards;
+}
+
+#intro-logo-svg .pv-pop-keyhole {
+  animation: pv-pop-ignite 0.46s cubic-bezier(0.34, 1.65, 0.64, 1) 0.88s forwards;
+}
+
+#intro-logo-svg .pv-pop-spark {
+  animation: pv-pop-spark 0.46s cubic-bezier(0.34, 1.65, 0.64, 1) 1.02s forwards;
+}
+
+/* Stage 3: Slide & fade brand typography around the mark */
+#intro-logo-svg .pv-stage-wordmark {
+  opacity: 0;
+  transform: translateX(-14px);
+  animation: pv-wordmark-enter 0.54s cubic-bezier(0.16, 1, 0.3, 1) 1.04s forwards;
+}
+
+/* Early skip: snap construction pieces to full completion before flight */
+#intro-logo-svg.is-skip-complete .pv-stroke {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+#intro-logo-svg.is-skip-complete .pv-pop,
+#intro-logo-svg.is-skip-complete .pv-stage-wordmark {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+/* Stage 4: Thin accent rule + brand tagline underneath (fades via opacity ONLY) */
+.intro-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 22px;
+  opacity: 1;
+  transition: opacity 0.36s ease;
+}
+
+.brand-intro.is-docking .intro-meta {
+  opacity: 0;
+}
+
+.intro-rule {
+  width: min(56vw, 240px);
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent 0%, #8b5cf6 28%, #38bdf8 72%, transparent 100%);
+  transform-origin: center center;
+  transform: scaleX(0);
+  opacity: 0;
+  animation: pv-rule-sweep 0.44s cubic-bezier(0.22, 1, 0.36, 1) 1.30s forwards;
+}
+
+.intro-tagline {
+  margin: 12px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.72);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  animation: pv-tagline-enter 0.40s cubic-bezier(0.16, 1, 0.3, 1) 1.42s forwards;
+}
+
+.intro-skip-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: rgba(161, 161, 170, 0.56);
+  opacity: 0;
+  animation: pv-hint-fade 0.45s ease 0.85s forwards;
+  transition: opacity 0.28s ease;
+}
+
+.brand-intro.is-docking .intro-skip-hint {
+  opacity: 0 !important;
+  animation: none;
+}
+
+@keyframes pv-draw-stroke {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes pv-pop-door {
+  0%   { opacity: 0; transform: scale(0.68); }
+  65%  { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pv-pop-spring {
+  0%   { opacity: 0; transform: scale(0.2); }
+  70%  { opacity: 1; transform: scale(1.16); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pv-pop-ignite {
+  0%   { opacity: 0; transform: scale(0); filter: drop-shadow(0 0 0 rgba(56, 189, 248, 0)); }
+  62%  { opacity: 1; transform: scale(1.24); filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.95)); }
+  100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.4)); }
+}
+
+@keyframes pv-pop-spark {
+  0%   { opacity: 0; transform: scale(0) rotate(-35deg); }
+  65%  { opacity: 1; transform: scale(1.28) rotate(10deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes pv-wordmark-enter {
+  0%   { opacity: 0; transform: translateX(-14px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes pv-rule-sweep {
+  0%   { opacity: 0; transform: scaleX(0); }
+  25%  { opacity: 1; }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes pv-tagline-enter {
+  0%   { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pv-hint-fade {
+  to { opacity: 1; }
+}
+
+@keyframes pv-intro-glow {
+  0%, 100% { opacity: 0.78; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes pv-ring-enter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pv-ring-orbit {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Reduced motion: bypass intro cleanly with pure CSS fallback */
+@media (prefers-reduced-motion: reduce) {
+  body.is-intro-active,
+  body.is-intro-docking {
+    overflow: auto !important;
+    touch-action: auto !important;
+  }
+  body.is-intro-active #site-navbar,
+  body.is-intro-active #nav-brand-svg,
+  body.is-intro-docking #nav-brand-svg {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  #brand-intro {
+    display: none !important;
+  }
+  #site-navbar::after {
+    animation: none !important;
+    display: none !important;
+  }
+}
